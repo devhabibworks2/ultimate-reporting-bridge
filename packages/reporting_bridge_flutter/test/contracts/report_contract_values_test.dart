@@ -3,7 +3,7 @@ import 'package:reporting_bridge_flutter/reporting_bridge_flutter.dart';
 
 void main() {
   group('UrbReportType', () {
-    test('exposes exactly eight canonical report types', () {
+    test('exposes eight seed report types', () {
       expect(UrbReportType.values.map((type) => type.value).toList(), <String>[
         'sales_invoice',
         'sales_return',
@@ -16,12 +16,17 @@ void main() {
       ]);
     });
 
-    test('parseCanonical accepts only the eight values', () {
+    test('parseCanonical accepts seed codes and other catalog codes', () {
       for (final type in UrbReportType.values) {
         expect(UrbReportType.parseCanonical(type.value), type);
       }
+      expect(UrbReportType.parseCanonical('invoice').value, 'invoice');
       expect(
-        () => UrbReportType.parseCanonical('invoice'),
+        UrbReportType.parseCanonical('delivery_note').value,
+        'delivery_note',
+      );
+      expect(
+        () => UrbReportType.parseCanonical('Sales Invoice'),
         throwsA(isA<ArgumentError>()),
       );
     });

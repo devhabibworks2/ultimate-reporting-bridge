@@ -45,6 +45,7 @@ abstract final class UrbReportType {
   static const accountStatement = UrbReportTypeCode('account_statement');
   static const report = UrbReportTypeCode('report');
 
+  /// Seed catalog codes. Not a closed enum — hosts may pass any valid code.
   static const values = <UrbReportTypeCode>[
     salesInvoice,
     salesReturn,
@@ -56,19 +57,17 @@ abstract final class UrbReportType {
     report,
   ];
 
-  static UrbReportTypeCode parseCanonical(String raw) => switch (raw.trim()) {
-    'sales_invoice' => salesInvoice,
-    'sales_return' => salesReturn,
-    'customer_order' => customerOrder,
-    'receipt_voucher' => receiptVoucher,
-    'payment_voucher' => paymentVoucher,
-    'quotation' => quotation,
-    'account_statement' => accountStatement,
-    'report' => report,
-    _ => throw ArgumentError.value(
-      raw,
-      'reportType',
-      'Unsupported report type.',
-    ),
-  };
+  static final RegExp _codePattern = RegExp(r'^[a-z][a-z0-9_]*$');
+
+  static UrbReportTypeCode parseCanonical(String raw) {
+    final code = raw.trim();
+    if (code.isEmpty || code.length > 100 || !_codePattern.hasMatch(code)) {
+      throw ArgumentError.value(
+        raw,
+        'reportType',
+        'Expected a report type code matching ^[a-z][a-z0-9_]*\$ (max 100).',
+      );
+    }
+    return UrbReportTypeCode(code);
+  }
 }
