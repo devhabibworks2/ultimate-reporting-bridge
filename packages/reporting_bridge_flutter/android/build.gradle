@@ -22,10 +22,7 @@ repositories {
 
 android {
     namespace 'com.ultimate.reportbuilder.reporting_bridge_flutter'
-       compileSdk Math.max(flutter.compileSdkVersion, 36)
-    // compileSdk = flutter.compileSdkVersion
-    // compileSdk = (findProperty('urbCompileSdk') ?: '35').toString().toInteger()
-
+   compileSdk = 35
     defaultConfig {
         minSdk 24
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
