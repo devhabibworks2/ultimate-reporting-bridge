@@ -3123,8 +3123,8 @@ class _RenderFailureOverlay extends StatelessWidget {
         const ReportFlowFailure(code: ReportFlowFailureCode.unknown);
     final recovery = classifyReportRecovery(failure);
     final code = _failureCodeValue(failure);
-    final canEditSettings =
-        recovery == ReportRecoveryKind.invalidStyle &&
+    final canOpenSettings =
+        recovery != ReportRecoveryKind.generic &&
         features.showSettings &&
         state.presenterLaunch != null &&
         state.stage == ReportFlowStage.failed &&
@@ -3300,7 +3300,7 @@ class _RenderFailureOverlay extends StatelessWidget {
                                 );
                                 final primaryLabel = switch (recovery) {
                                   ReportRecoveryKind.invalidStyle =>
-                                    canEditSettings
+                                    canOpenSettings
                                         ? strings.settings
                                         : strings.changeTemplate,
                                   ReportRecoveryKind.templates =>
@@ -3311,7 +3311,7 @@ class _RenderFailureOverlay extends StatelessWidget {
                                 };
                                 final primaryAction = switch (recovery) {
                                   ReportRecoveryKind.invalidStyle =>
-                                    canEditSettings
+                                    canOpenSettings
                                         ? controller.editSettings
                                         : () =>
                                               controller.openTemplateSelection(
@@ -3334,7 +3334,7 @@ class _RenderFailureOverlay extends StatelessWidget {
                                   onPressed: state.busy ? null : primaryAction,
                                   icon: Icon(switch (recovery) {
                                     ReportRecoveryKind.invalidStyle =>
-                                      canEditSettings
+                                      canOpenSettings
                                           ? Icons.settings_outlined
                                           : Icons.description_outlined,
                                     ReportRecoveryKind.templates ||
@@ -3359,16 +3359,31 @@ class _RenderFailureOverlay extends StatelessWidget {
                                 );
                                 final secondary = switch (recovery) {
                                   ReportRecoveryKind.invalidStyle =>
-                                    canEditSettings ? change : retry,
+                                    canOpenSettings ? change : retry,
                                   ReportRecoveryKind.templates ||
                                   ReportRecoveryKind.presenterResources =>
                                     change,
                                   ReportRecoveryKind.generic => change,
                                 };
-                                final showTertiary =
-                                    recovery ==
-                                        ReportRecoveryKind.invalidStyle &&
-                                    canEditSettings;
+                                final showTertiary = canOpenSettings;
+                                final tertiary =
+                                    recovery == ReportRecoveryKind.invalidStyle
+                                    ? retry
+                                    : OutlinedButton.icon(
+                                        key: const ValueKey<String>(
+                                          'render-failure-settings',
+                                        ),
+                                        onPressed: state.busy
+                                            ? null
+                                            : controller.editSettings,
+                                        icon: const Icon(
+                                          Icons.settings_outlined,
+                                        ),
+                                        label: Text(
+                                          strings.settings,
+                                          textAlign: TextAlign.center,
+                                        ),
+                                      );
                                 final actions = <Widget>[
                                   ConstrainedBox(
                                     constraints: const BoxConstraints(
@@ -3389,7 +3404,7 @@ class _RenderFailureOverlay extends StatelessWidget {
                                       constraints: const BoxConstraints(
                                         minHeight: 48,
                                       ),
-                                      child: retry,
+                                      child: tertiary,
                                     ),
                                   ],
                                 ];

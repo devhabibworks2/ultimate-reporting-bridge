@@ -2051,6 +2051,73 @@ void main() {
     expect(controller.syncTemplatesCalls, 0);
   });
 
+  testWidgets('presenter incompatibility offers Report settings', (
+    WidgetTester tester,
+  ) async {
+    InAppWebViewPlatform.instance = _TestInAppWebViewPlatform();
+    final controller = _FakeController(
+      _selectionState().copyWith(
+        stage: ReportFlowStage.failed,
+        committedTemplateCode: 't1',
+        presenterLaunch: const PresenterSessionLaunch(
+          presenterUrl: 'https://presenter.test/session',
+          sessionId: 'session-presenter-incompatible-settings',
+          presenterVersion: '1.0.2',
+          presenterDevVersion: 2,
+        ),
+        failure: const ReportFlowFailure(
+          code: ReportFlowFailureCode.presenterIncompatible,
+          diagnostic: 'Template requires Presenter 1.0.3.',
+        ),
+        renderStatus: PresenterRenderStatus.failed,
+      ),
+    );
+
+    await _pumpDirectFlow(tester, controller);
+
+    expect(find.text('Change template'), findsOneWidget);
+    expect(find.text('Report settings'), findsOneWidget);
+    await tester.ensureVisible(find.text('Report settings'));
+    await tester.tap(find.text('Report settings'));
+    await tester.pumpAndSettle();
+    expect(controller.value.stage, ReportFlowStage.editingSettings);
+  });
+
+  testWidgets('presenter incompatibility opens resource preparation', (
+    WidgetTester tester,
+  ) async {
+    InAppWebViewPlatform.instance = _TestInAppWebViewPlatform();
+    final controller = _FakeController(
+      _selectionState().copyWith(
+        stage: ReportFlowStage.failed,
+        presenterLaunch: const PresenterSessionLaunch(
+          presenterUrl: 'https://presenter.test/session',
+          sessionId: 'session-presenter-incompatible-recovery',
+          presenterVersion: '1.0.2',
+          presenterDevVersion: 2,
+        ),
+        failure: const ReportFlowFailure(
+          code: ReportFlowFailureCode.presenterIncompatible,
+          diagnostic: 'Template requires Presenter 1.0.3.',
+        ),
+        renderStatus: PresenterRenderStatus.failed,
+      ),
+    );
+
+    await _pumpDirectFlow(tester, controller);
+    await tester.tap(
+      find.byKey(const ValueKey<String>('render-failure-primary-action')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(controller.value.stage, ReportFlowStage.preparingResources);
+    expect(
+      controller.value.resourceOrigin,
+      ResourcePreparationOrigin.previewRecovery,
+    );
+    expect(find.text('Update'), findsNWidgets(2));
+  });
+
   testWidgets(
     'recovery overlay keeps one physical close control and warning icon in LTR and RTL',
     (WidgetTester tester) async {
