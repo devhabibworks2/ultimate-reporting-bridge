@@ -6,6 +6,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reporting_bridge_flutter/reporting_bridge_flutter.dart';
+import 'package:reporting_bridge_flutter/src/printing/thermal_printer_native_client.dart';
+import 'package:reporting_bridge_flutter/src/printing/thermal_report_print_platform.dart';
 
 void main() {
   late Directory root;
@@ -115,6 +117,83 @@ void main() {
         printPlatform.lastRequest?.extra['system'],
         'motakamel_transactions',
       );
+    },
+  );
+
+  test('prints host-provided PDF bytes without a Presenter session', () async {
+    final printPlatform = _FakePrintPlatform();
+    final surface = _RecordingWarmableSurface();
+    final fixture = _createClient(
+      root: root,
+      bridge: bridge,
+      filePlatform: filePlatform,
+      printPlatform: printPlatform,
+      headlessPresenterSurface: surface,
+    );
+    addTearDown(fixture.client.dispose);
+    final request = ReportPrintRequest(
+      pdfBytes: Uint8List.fromList(<int>[37, 80, 68, 70, 45, 49]),
+      filename: 'host-report.pdf',
+      jobId: 'host-report-test',
+      documentTitle: 'Host report',
+      document: const ReportPrintDocumentMetadata(
+        unit: 'mm',
+        layout: 'Pages',
+        size: 'A4',
+        width: 210,
+        height: 297,
+        orientation: 'portrait',
+        languageCode: 'en',
+      ),
+    );
+
+    final result = await fixture.client.printPdfBytes(request);
+
+    expect(result.status, ReportPrintStatus.submitted);
+    expect(printPlatform.lastRequest, same(request));
+    expect(printPlatform.calls, 1);
+    expect(surface.startCalls, 0);
+    expect(bridge.syncTemplatesCalls, 0);
+  });
+
+  testWidgets(
+    'opens thermal printer settings when the client has ESC/POS setup',
+    (tester) async {
+      final settings = ThermalPrinterSettingsController(
+        settingsStore: MemoryThermalPrinterSettingsStore(),
+        nativeClient: _ThermalNativeClient(),
+        availabilitySink: _ThermalAvailabilitySink(),
+        testPlatform: _ThermalTestPlatform(),
+      );
+      final fixture = _createClient(
+        root: root,
+        bridge: bridge,
+        filePlatform: filePlatform,
+        printPlatform: _FakePrintPlatform(),
+        thermalPrinterSettings: settings,
+      );
+      addTearDown(fixture.client.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => fixture.client.openThermalPrinterSettings(
+                  context,
+                  localeOverride: 'en',
+                ),
+                child: const Text('Configure printer'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Configure printer'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Thermal printer settings'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
     },
   );
 
@@ -972,6 +1051,7 @@ _ClientFixture _createClient({
   WarmableHeadlessPresenterSurface? headlessPresenterSurface,
   HeadlessPresenterSurface Function()? headlessPresenterSurfaceFactory,
   HttpClient Function()? httpClientFactory,
+  ThermalPrinterSettingsController? thermalPrinterSettings,
 }) {
   final connection = ReportServerConnection(
     endpoints: ReportServerEndpoints.deployed(
@@ -995,6 +1075,7 @@ _ClientFixture _createClient({
           preferences: store,
           filePlatform: filePlatform,
           ui: ui,
+          thermalPrinterSettings: thermalPrinterSettings,
           headlessPresenterSurface: headlessPresenterSurface,
           headlessPresenterSurfaceFactory: headlessPresenterSurfaceFactory,
         )
@@ -1005,6 +1086,7 @@ _ClientFixture _createClient({
           filePlatform: filePlatform,
           printPlatform: printPlatform,
           ui: ui,
+          thermalPrinterSettings: thermalPrinterSettings,
           headlessPresenterSurface: headlessPresenterSurface,
           headlessPresenterSurfaceFactory: headlessPresenterSurfaceFactory,
         );
@@ -1202,6 +1284,66 @@ final class _ClientFixture {
 
   final DefaultReportingBridgeFlutterClient client;
   final ReportServerConnection connection;
+}
+
+final class _ThermalNativeClient implements ThermalPrinterNativeClient {
+  @override
+  Future<ThermalPrinterPermissionState> bluetoothPermissionState() async =>
+      ThermalPrinterPermissionState.denied;
+
+  @override
+  Future<List<ThermalPrinterDevice>> listConnectedUsbPrinters() async =>
+      const <ThermalPrinterDevice>[];
+
+  @override
+  Future<List<ThermalPrinterDevice>> listPairedBluetoothDevices() async =>
+      const <ThermalPrinterDevice>[];
+
+  @override
+  Future<ThermalPrinterPermissionState> requestBluetoothPermissions() async =>
+      ThermalPrinterPermissionState.denied;
+
+  @override
+  Future<ThermalPrinterPermissionState> requestUsbPermission(
+    ThermalPrinterDevice device,
+  ) async => ThermalPrinterPermissionState.denied;
+
+  @override
+  void setProgressListener(
+    void Function(ThermalPrintProgress progress)? value,
+  ) {}
+
+  @override
+  Future<ThermalPrinterPermissionState> usbPermission(
+    ThermalPrinterDevice device,
+  ) async => ThermalPrinterPermissionState.denied;
+
+  @override
+  Future<ThermalPrintOperationResult> printPdf({
+    required String jobId,
+    required String pdfPath,
+    required ThermalPrinterProfile profile,
+  }) async => const ThermalPrintOperationResult(
+    status: ThermalPrintResultStatus.setupRequired,
+  );
+
+  @override
+  void dispose() {}
+}
+
+final class _ThermalAvailabilitySink
+    implements ThermalBluetoothAvailabilitySink {
+  @override
+  void setKnownBluetoothAvailability(
+    ThermalPrinterProfile? profile,
+    ThermalPrinterAvailability availability,
+  ) {}
+}
+
+final class _ThermalTestPlatform implements ThermalPrinterTestPlatform {
+  @override
+  Future<ReportPrintResult> testPrint(ThermalPrinterProfile profile) async =>
+      const ReportPrintResult.submitted();
 }
 
 final class _RecordingWarmableSurface

@@ -60,12 +60,24 @@ await bridge.warmUpPresenter(
 final pdfBytes = await bridge.generateReportPdfHeadless(request);
 
 final printResult = await bridge.printReportHeadless(request);
+
+final hostPdfPrintResult = await bridge.printPdfBytes(
+  ReportPrintRequest(
+    pdfBytes: pdfBytesFromHost,
+    filename: 'invoice.pdf',
+    jobId: 'invoice-123',
+    documentTitle: 'Invoice',
+  ),
+);
 ```
 
 `generateReportPdfHeadless()` renders through the same Presenter lifecycle and
 returns PDF bytes without opening Bridge UI and without invoking Print, Save, or
 Share. `printReportHeadless()` remains the print operation: it renders the
 report, generates the PDF, and then invokes the configured print platform.
+`printPdfBytes()` sends PDF bytes already prepared by the Host directly to the
+configured print platform. It does not download report resources or invoke the
+Presenter, so it is suitable for printing a Host-owned PDF.
 
 To prepare the reusable Presenter surface as well as refresh resources:
 

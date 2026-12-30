@@ -24,6 +24,7 @@ import '../presenter/report_resource_preparation_service.dart';
 import '../printing/thermal_printer_controller.dart';
 import '../ui/bridge_ui_config.dart';
 import '../ui/report_flow_screen.dart';
+import '../ui/thermal_printer_settings_screen.dart';
 import 'report_server_connection.dart';
 
 @visibleForTesting
@@ -55,6 +56,21 @@ abstract interface class ReportingBridgeFlutterClient {
     ReportOpenRequest request, {
     HeadlessReportPrintProgressCallback? onProgress,
     HeadlessReportPrintTimingCallback? onTiming,
+  });
+
+  /// Prints PDF bytes already rendered or supplied by the Host.
+  ///
+  /// This bypasses template synchronization and Presenter rendering. The
+  /// caller supplies the PDF and its print metadata in [request].
+  Future<ReportPrintResult> printPdfBytes(ReportPrintRequest request);
+
+  /// Opens Bridge's thermal-printer setup screen when ESC/POS is configured.
+  ///
+  /// Returns `false` when this client has no thermal-printer settings, such as
+  /// when it was created for System Print Manager or an external printer app.
+  Future<bool> openThermalPrinterSettings(
+    BuildContext context, {
+    String? localeOverride,
   });
 
   Future<Uint8List> generateReportPdfHeadless(ReportOpenRequest request);
@@ -233,6 +249,43 @@ class DefaultReportingBridgeFlutterClient
       createController: () => createController(request),
       surfaceFactory: _headlessPresenterSurfaceFactory,
     ).run(onProgress: onProgress, onTiming: onTiming);
+  }
+
+  @override
+  Future<ReportPrintResult> printPdfBytes(ReportPrintRequest request) {
+    _ensureHeadlessFlowAvailable();
+    return _connection.diagnostics.tracePrint<ReportPrintResult>(
+      operation: 'printPdfBytes',
+      details: <String, Object?>{
+        'documentTitle': request.documentTitle,
+        'filename': request.filename,
+        'pdfBytes': request.pdfBytes.length,
+        'layout': request.document.layout,
+        'size': request.document.size,
+        'orientation': request.document.orientation,
+      },
+      action: () => _printPlatform.printPdf(request),
+    );
+  }
+
+  @override
+  Future<bool> openThermalPrinterSettings(
+    BuildContext context, {
+    String? localeOverride,
+  }) async {
+    if (_disposed || !context.mounted) return false;
+    final settings = _thermalPrinterSettings;
+    if (settings == null) return false;
+
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ThermalPrinterSettingsScreen(
+          controller: settings,
+          localeOverride: localeOverride,
+        ),
+      ),
+    );
+    return true;
   }
 
   @override
