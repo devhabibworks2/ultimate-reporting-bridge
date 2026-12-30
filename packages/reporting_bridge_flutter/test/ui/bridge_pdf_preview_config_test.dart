@@ -5,19 +5,19 @@ import 'package:reporting_bridge_flutter/reporting_bridge_flutter.dart';
 void main() {
   test('defaults and partial overrides resolve correctly', () {
     const defaults = BridgePdfPreviewConfig();
-    expect(defaults.minScale, 0.6);
-    expect(defaults.maxScale, 8.0);
-    expect(defaults.initialScale, 0.97);
+    expect(defaults.minScale, 1.0);
+    expect(defaults.maxScale, 2.0);
+    expect(defaults.initialScale, 1.0);
 
     const partial = BridgePdfPreviewConfig(maxScale: 4.0);
-    expect(partial.minScale, 0.6);
+    expect(partial.minScale, 1.0);
     expect(partial.maxScale, 4.0);
-    expect(partial.initialScale, 0.97);
+    expect(partial.initialScale, 1.0);
 
     const ui = BridgeUiConfig.inheritHost(pdfPreview: partial);
-    expect(ui.pdfPreview.minScale, 0.6);
+    expect(ui.pdfPreview.minScale, 1.0);
     expect(ui.pdfPreview.maxScale, 4.0);
-    expect(ui.pdfPreview.initialScale, 0.97);
+    expect(ui.pdfPreview.initialScale, 1.0);
 
     const brand = BridgeUiConfig.brand(
       seedColor: Color(0xFF29AD5F),

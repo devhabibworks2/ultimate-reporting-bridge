@@ -37,9 +37,9 @@ Rect bridgePdfInitialPageRect({
 /// Immutable PDF preview scale policy for Bridge PDF viewers.
 final class BridgePdfPreviewConfig {
   const BridgePdfPreviewConfig({
-    this.minScale = 0.6,
-    this.maxScale = 8.0,
-    this.initialScale = 0.97,
+    this.minScale = 1.0,
+    this.maxScale = 2.0,
+    this.initialScale = 1.0,
   }) : assert(minScale > 0 && minScale < double.infinity),
        assert(maxScale > 0 && maxScale < double.infinity),
        assert(initialScale > 0 && initialScale < double.infinity),

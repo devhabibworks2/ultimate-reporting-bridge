@@ -290,57 +290,73 @@ void main() {
     }
   });
 
-  testWidgets(
-    'compact 320dp Arabic RTL 200% text uses 2x2 grid without overflow',
-    (WidgetTester tester) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(320, 900);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      addTearDown(tester.view.resetPhysicalSize);
+  testWidgets('compact 320dp Arabic RTL keeps four actions in one short row', (
+    WidgetTester tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 900);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Directionality(
-            textDirection: TextDirection.rtl,
-            child: MediaQuery(
-              data: const MediaQueryData(
-                size: Size(320, 900),
-                textScaler: TextScaler.linear(2),
-              ),
-              child: Scaffold(
-                bottomNavigationBar: PresenterActionDock(
-                  saveLabel: 'حفظ PDF',
-                  shareLabel: 'مشاركة',
-                  printLabel: 'طباعة',
-                  settingsLabel: 'الإعدادات',
-                  showSavePdf: true,
-                  showSharePdf: true,
-                  showPrint: true,
-                  showSettings: true,
-                  outputEnabled: true,
-                  busyAction: null,
-                  onSave: () {},
-                  onShare: () {},
-                  onPrint: () {},
-                  onSettings: () {},
-                ),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 900),
+              textScaler: TextScaler.linear(2),
+            ),
+            child: Scaffold(
+              bottomNavigationBar: PresenterActionDock(
+                saveLabel: 'حفظ PDF',
+                shareLabel: 'مشاركة',
+                printLabel: 'طباعة',
+                settingsLabel: 'الإعدادات',
+                showSavePdf: true,
+                showSharePdf: true,
+                showPrint: true,
+                showSettings: true,
+                outputEnabled: true,
+                busyAction: null,
+                onSave: () {},
+                onShare: () {},
+                onPrint: () {},
+                onSettings: () {},
               ),
             ),
           ),
         ),
-      );
+      ),
+    );
 
-      expect(find.byType(Column), findsWidgets);
-      expect(find.byType(Row), findsWidgets);
-      expect(find.text('حفظ PDF'), findsOneWidget);
-      expect(find.text('مشاركة'), findsOneWidget);
-      expect(find.text('طباعة'), findsOneWidget);
-      expect(find.text('الإعدادات'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    },
-  );
+    expect(find.byType(Row), findsWidgets);
+    final keys = <String>[
+      'bridge-save-pdf',
+      'bridge-share-pdf',
+      'bridge-print-pdf',
+      'bridge-report-settings',
+    ];
+    final positions = keys
+        .map((key) => tester.getTopLeft(find.byKey(ValueKey<String>(key))).dy)
+        .toList();
+    expect(
+      positions.reduce((a, b) => a > b ? a : b) -
+          positions.reduce((a, b) => a < b ? a : b),
+      lessThan(8),
+    );
+    expect(
+      tester.getSize(find.byType(PresenterActionDock)).height,
+      lessThan(110),
+    );
+    for (final key in keys) {
+      expect(find.byKey(ValueKey<String>(key)), findsOneWidget);
+    }
+    expect(find.text('طباعة'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
-  testWidgets('compact 360dp Arabic RTL 130% text stays 2x2 without overflow', (
+  testWidgets('compact 360dp Arabic RTL 130% text stays in one row', (
     WidgetTester tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -386,7 +402,11 @@ void main() {
     final printTop = tester.getTopLeft(
       find.byKey(const ValueKey<String>('bridge-print-pdf')),
     );
-    expect(printTop.dy, greaterThan(saveTop.dy));
+    expect((printTop.dy - saveTop.dy).abs(), lessThan(8));
+    expect(
+      tester.getSize(find.byType(PresenterActionDock)).height,
+      lessThan(110),
+    );
     expect(tester.takeException(), isNull);
   });
 

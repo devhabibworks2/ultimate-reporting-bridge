@@ -696,6 +696,47 @@ void main() {
     expect(controller.syncTemplatesCalls, 0);
   });
 
+  testWidgets('template selection scrolls large catalogs without errors', (
+    WidgetTester tester,
+  ) async {
+    final controller = _FakeController(_selectionState(count: 120));
+    await _pumpFlow(tester, controller);
+
+    expect(find.byType(ListView), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('template-card-t1')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('template-card-t120')),
+      findsNothing,
+    );
+    final initiallyMountedCards = find
+        .byWidgetPredicate(
+          (widget) =>
+              widget.key is ValueKey<String> &&
+              (widget.key! as ValueKey<String>).value.startsWith(
+                'template-card-t',
+              ),
+        )
+        .evaluate()
+        .length;
+    expect(initiallyMountedCards, lessThan(120));
+
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey<String>('template-card-t120')),
+      500,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey<String>('template-card-t120')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'template search and quick filters reset when selection origin changes',
     (WidgetTester tester) async {

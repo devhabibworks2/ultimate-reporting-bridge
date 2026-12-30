@@ -1399,6 +1399,9 @@ class _SelectionPage extends StatefulWidget {
 
 class _SelectionPageState extends State<_SelectionPage> {
   _TemplateQuickFilter _quickFilter = _TemplateQuickFilter.all;
+  Map<CachedTemplate, TemplatePresentationMetadata?> _metadataByTemplate =
+      Map<CachedTemplate, TemplatePresentationMetadata?>.identity();
+  ReportFlowStrings? _metadataStrings;
 
   @override
   void initState() {
@@ -1409,9 +1412,29 @@ class _SelectionPageState extends State<_SelectionPage> {
   @override
   void didUpdateWidget(covariant _SelectionPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.strings, widget.strings) ||
+        !identical(oldWidget.state.templates, widget.state.templates)) {
+      _metadataByTemplate =
+          Map<CachedTemplate, TemplatePresentationMetadata?>.identity();
+    }
     if (oldWidget.state.selectionOrigin != widget.state.selectionOrigin) {
       _quickFilter = _TemplateQuickFilter.all;
     }
+  }
+
+  TemplatePresentationMetadata? _metadataFor(CachedTemplate template) {
+    if (!identical(_metadataStrings, widget.strings)) {
+      _metadataStrings = widget.strings;
+      _metadataByTemplate =
+          Map<CachedTemplate, TemplatePresentationMetadata?>.identity();
+    }
+    return _metadataByTemplate.putIfAbsent(
+      template,
+      () => TemplatePresentationMetadata.tryFromTemplate(
+        template,
+        strings: widget.strings,
+      ),
+    );
   }
 
   @override
@@ -1438,10 +1461,7 @@ class _SelectionPageState extends State<_SelectionPage> {
     final query = widget.searchController.text.trim().toLowerCase();
     return widget.state.templates
         .where((template) {
-          final metadata = TemplatePresentationMetadata.tryFromTemplate(
-            template,
-            strings: widget.strings,
-          );
+          final metadata = _metadataFor(template);
           if (metadata == null) return false;
           if (!_matchesTemplateQuickFilter(metadata, _quickFilter)) {
             return false;
@@ -1461,6 +1481,10 @@ class _SelectionPageState extends State<_SelectionPage> {
     final recoveryMode =
         widget.state.selectionOrigin == TemplateSelectionOrigin.previewRecovery;
     final templates = _visibleTemplates();
+    final hasFailure = widget.state.failure != null;
+    final hasEmptyState = templates.isEmpty;
+    final templateStartIndex =
+        1 + (hasFailure ? 1 : 0) + (hasEmptyState ? 1 : 0);
     final hasLocalFilters =
         widget.searchController.text.trim().isNotEmpty ||
         _quickFilter != _TemplateQuickFilter.all;
@@ -1478,126 +1502,129 @@ class _SelectionPageState extends State<_SelectionPage> {
         ),
       ),
       body: SafeArea(
-        child: ListView(
+        child: ListView.builder(
           padding: const EdgeInsets.only(bottom: 16),
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  if (!settingsMode) ...<Widget>[
-                    _StepHeader(
-                      stepLabel: widget.strings.stepTwoOfTwo,
-                      title: widget.strings.selectTemplate,
-                      description: widget.strings.templateSelectionHelp(
-                        widget.state.templates.length,
+          itemCount: templateStartIndex + templates.length,
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    if (!settingsMode) ...<Widget>[
+                      _StepHeader(
+                        stepLabel: widget.strings.stepTwoOfTwo,
+                        title: widget.strings.selectTemplate,
+                        description: widget.strings.templateSelectionHelp(
+                          widget.state.templates.length,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                  ],
-                  TextField(
-                    key: const ValueKey<String>('template-search-field'),
-                    controller: widget.searchController,
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      hintText: widget.strings.searchTemplates,
-                      prefixIcon: widget.strings.arabic
-                          ? null
-                          : const Icon(Icons.search),
-                      suffixIcon: widget.strings.arabic
-                          ? const Icon(Icons.search)
-                          : null,
-                      filled: true,
-                      fillColor: scheme.surface,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 15,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(18),
-                        borderSide: BorderSide(color: scheme.outlineVariant),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(18),
-                        borderSide: BorderSide(
-                          color: scheme.primary,
-                          width: 1.5,
+                      const SizedBox(height: 14),
+                    ],
+                    TextField(
+                      key: const ValueKey<String>('template-search-field'),
+                      controller: widget.searchController,
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        hintText: widget.strings.searchTemplates,
+                        prefixIcon: widget.strings.arabic
+                            ? null
+                            : const Icon(Icons.search),
+                        suffixIcon: widget.strings.arabic
+                            ? const Icon(Icons.search)
+                            : null,
+                        filled: true,
+                        fillColor: scheme.surface,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 15,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(18),
+                          borderSide: BorderSide(color: scheme.outlineVariant),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(18),
+                          borderSide: BorderSide(
+                            color: scheme.primary,
+                            width: 1.5,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    widget.strings.templateSelectionPrompt,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
+                    const SizedBox(height: 10),
+                    Text(
+                      widget.strings.templateSelectionPrompt,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: <Widget>[
-                        for (final filter in _TemplateQuickFilter.values) ...[
-                          _TemplateFilterChip(
-                            filter: filter,
-                            selected: _quickFilter == filter,
-                            strings: widget.strings,
-                            enabled: !widget.state.busy,
-                            onSelected: () => _selectQuickFilter(filter),
-                          ),
-                          if (filter != _TemplateQuickFilter.values.last)
-                            const SizedBox(width: 8),
+                    const SizedBox(height: 10),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: <Widget>[
+                          for (final filter in _TemplateQuickFilter.values) ...[
+                            _TemplateFilterChip(
+                              filter: filter,
+                              selected: _quickFilter == filter,
+                              strings: widget.strings,
+                              enabled: !widget.state.busy,
+                              onSelected: () => _selectQuickFilter(filter),
+                            ),
+                            if (filter != _TemplateQuickFilter.values.last)
+                              const SizedBox(width: 8),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            if (widget.state.failure != null)
-              Padding(
+                  ],
+                ),
+              );
+            }
+            if (hasFailure && index == 1) {
+              return Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: _InlineFailure(
                   message: widget.strings.failure(widget.state.failure),
                 ),
-              ),
-            if (templates.isEmpty)
-              _TemplateEmptyState(
+              );
+            }
+            if (hasEmptyState) {
+              return _TemplateEmptyState(
                 strings: widget.strings,
                 showClearAction: hasLocalFilters,
                 onClear: _clearLocalFilters,
-              )
-            else
-              for (final template in templates)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 5, 16, 7),
-                  child: _TemplateCard(
-                    template: template,
-                    selected:
-                        widget.state.selectedTemplateCode ==
+              );
+            }
+            final template = templates[index - templateStartIndex];
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(16, 5, 16, 7),
+              child: _TemplateCard(
+                template: template,
+                selected:
+                    widget.state.selectedTemplateCode == template.templateCode,
+                showMetadata: widget.features.showTemplateMetadata,
+                strings: widget.strings,
+                loadPublishedThumbnail:
+                    widget.controller is ReportFlowPublishedThumbnailAccess
+                    ? (value) =>
+                          (widget.controller
+                                  as ReportFlowPublishedThumbnailAccess)
+                              .publishedThumbnailFor(value)
+                    : null,
+                onTap: widget.state.busy
+                    ? null
+                    : () => widget.controller.selectTemplate(
                         template.templateCode,
-                    showMetadata: widget.features.showTemplateMetadata,
-                    strings: widget.strings,
-                    loadPublishedThumbnail:
-                        widget.controller is ReportFlowPublishedThumbnailAccess
-                        ? (value) =>
-                              (widget.controller
-                                      as ReportFlowPublishedThumbnailAccess)
-                                  .publishedThumbnailFor(value)
-                        : null,
-                    onTap: widget.state.busy
-                        ? null
-                        : () => widget.controller.selectTemplate(
-                            template.templateCode,
-                          ),
-                  ),
-                ),
-          ],
+                      ),
+              ),
+            );
+          },
         ),
       ),
       bottomNavigationBar: _SelectionActions(
